@@ -52,13 +52,19 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-spm-
 
-      - name: 🎨 SwiftFormat Check
+      - name: 🔧 Install SwiftFormat
         run: |
-          if command -v swiftformat >/dev/null 2>&1; then
-            swiftformat . --config .swiftformat --lint --verbose
-          else
-            echo "⚠️ SwiftFormat check skipped (not installed)"
-          fi
+          # Pin SwiftFormat to the version used locally so lint results are
+          # deterministic across local and CI (avoids version drift flagging
+          # already-formatted files as violations).
+          curl -fsSL -o swiftformat.zip https://github.com/nicklockwood/SwiftFormat/releases/download/0.63.0/swiftformat.zip
+          unzip -o -q swiftformat.zip
+          chmod +x swiftformat
+          sudo mv swiftformat /usr/local/bin/swiftformat
+          swiftformat --version
+
+      - name: 🎨 SwiftFormat Check
+        run: swiftformat . --config .swiftformat --lint --verbose
 
       - name: 🔍 SwiftLint
         run: |
