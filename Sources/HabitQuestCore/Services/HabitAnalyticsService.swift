@@ -16,7 +16,7 @@ private let logger = Logger(subsystem: "com.habitquest.core", category: "HabitAn
 /// Unified service for habit data analysis focused on generating suggestions.
 /// Trimmed down from legacy analytics engines to only what the suggestion service needs.
 @MainActor
-public final class HabitAnalyticsService: Sendable {
+public final class HabitAnalyticsService {
     public init() {}
 
     // MARK: - Core Metrics for Suggestions

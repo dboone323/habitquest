@@ -10,6 +10,7 @@ public struct DataManagementView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = DataManagementViewModel()
     @ObservedObject private var healthKitService = HealthKitService.shared
+    @ObservedObject private var locationManager = LocationReminderManager.shared
     @State private var isRequestingHealthAuth = false
 
     public var body: some View {
@@ -36,15 +37,21 @@ public struct DataManagementView: View {
                     }
 
                     Button {
-                        isRequestingHealthAuth = true
-                        Task {
-                            do {
-                                try await healthKitService.requestAuthorization()
-                            } catch {
-                                viewModel.errorMessage = error.localizedDescription
-                                viewModel.showingError = true
+                        if healthKitService.isAuthorized {
+                            Task {
+                                await healthKitService.fetchTodayStats()
                             }
-                            isRequestingHealthAuth = false
+                        } else {
+                            isRequestingHealthAuth = true
+                            Task {
+                                do {
+                                    try await healthKitService.requestAuthorization()
+                                } catch {
+                                    viewModel.errorMessage = error.localizedDescription
+                                    viewModel.showingError = true
+                                }
+                                isRequestingHealthAuth = false
+                            }
                         }
                     } label: {
                         if isRequestingHealthAuth {
@@ -59,6 +66,12 @@ public struct DataManagementView: View {
                     .disabled(isRequestingHealthAuth)
                     .accessibilityLabel("Connect Apple Health")
 
+                    if healthKitService.isAuthorized {
+                        Button("Disconnect Apple Health", role: .destructive) {
+                            healthKitService.disconnect()
+                        }
+                    }
+
                     if let statusMessage = healthKitService.statusMessage {
                         Text(statusMessage)
                             .font(.caption)
@@ -68,6 +81,21 @@ public struct DataManagementView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
+                }
+
+                Section(header: Text("Location Reminders")) {
+                    Toggle(
+                        "Enable Location Reminders",
+                        isOn: Binding(
+                            get: { locationManager.isLocationRemindersEnabled },
+                            set: { locationManager.setLocationRemindersEnabled($0) }
+                        )
+                    )
+                    .accessibilityLabel("Enable Location Reminders")
+
+                    Text("Optional: triggers habit reminders when arriving at or leaving saved places.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
 
                 Section(header: Text("Backup Your Progress")) {
@@ -136,7 +164,8 @@ public struct DataManagementView: View {
                     )
                     .accessibilityLabel("Streak forgiveness threshold")
                     Text(
-                        "Missed days will not reset your streak unless you miss more than \(viewModel.forgivenessThreshold) days."
+                        "Missed days will not reset your streak unless you miss more than "
+                            + "\(viewModel.forgivenessThreshold) days."
                     )
                     .font(.caption)
                     .foregroundColor(.secondary)

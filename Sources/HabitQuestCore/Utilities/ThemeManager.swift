@@ -27,7 +27,7 @@ public enum ThemeAppearanceMode: String, CaseIterable, Sendable, Identifiable {
 
 /// Observable manager for persistent theme settings (System/Light/Dark mode).
 @MainActor
-public final class ThemeManager: ObservableObject, Sendable {
+public final class ThemeManager: ObservableObject {
     public static let shared = ThemeManager()
 
     private static let isDarkModeKey = "isDarkMode"

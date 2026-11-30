@@ -12,7 +12,7 @@ private let logger = Logger(subsystem: "com.habitquest.core", category: "HabitDa
 /// Unified service for managing application data lifecycle, including backups, exports, and templates.
 /// Consolidated from legacy BackupService, DataExportService, and HabitTemplateService.
 @MainActor
-public final class HabitDataService: Sendable {
+public final class HabitDataService {
     private let modelContext: ModelContext
 
     public init(modelContext: ModelContext) {
@@ -132,10 +132,9 @@ public final class HabitDataService: Sendable {
             }
 
             try modelContext.save()
-            logger
-                .info(
-                    "Successfully imported \(payload.habits.count) habits and \(payload.achievements.count) achievements."
-                )
+            let message = "Successfully imported \(payload.habits.count) habits and "
+                + "\(payload.achievements.count) achievements."
+            logger.info("\(message)")
         } catch {
             logger.error("Data import failed: \(error.localizedDescription)")
             throw DataError.importFailed(error.localizedDescription)
@@ -171,81 +170,12 @@ public final class HabitDataService: Sendable {
         let achievements: [AchievementDTO]
         let exportDate: Date
 
-        enum CodingKeys: String, CodingKey {
-            case profile
-            case habits
-            case logs
-            case achievements
-            case exportDate
-        }
-
         init(profile: PlayerProfile, habits: [Habit], logs: [HabitLog], achievements: [Achievement], exportDate: Date) {
             self.profile = PlayerProfileDTO(from: profile)
             self.habits = habits.map { HabitDTO(from: $0) }
             self.logs = logs.map { HabitLogDTO(from: $0) }
             self.achievements = achievements.map { AchievementDTO(from: $0) }
             self.exportDate = exportDate
-        }
-
-        init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            profile = try container.decode(PlayerProfileDTO.self, forKey: .profile)
-            habits = try container.decode([HabitDTO].self, forKey: .habits)
-            logs = try container.decode([HabitLogDTO].self, forKey: .logs)
-            achievements = try container.decodeIfPresent([AchievementDTO].self, forKey: .achievements) ?? []
-            exportDate = try container.decode(Date.self, forKey: .exportDate)
-        }
-
-        func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(profile, forKey: .profile)
-            try container.encode(habits, forKey: .habits)
-            try container.encode(logs, forKey: .logs)
-            try container.encode(achievements, forKey: .achievements)
-            try container.encode(exportDate, forKey: .exportDate)
-        }
-    }
-
-    private struct PlayerProfileDTO: Codable {
-        let level: Int
-        let currentXP: Int
-        let xpForNextLevel: Int
-        let longestStreak: Int
-        let streakFreezes: Int
-        let creationDate: Date
-
-        enum CodingKeys: String, CodingKey {
-            case level, currentXP, xpForNextLevel, longestStreak, streakFreezes, creationDate
-        }
-
-        init(from profile: PlayerProfile) {
-            self.level = profile.level
-            self.currentXP = profile.currentXP
-            self.xpForNextLevel = profile.xpForNextLevel
-            self.longestStreak = profile.longestStreak
-            self.streakFreezes = profile.streakFreezes
-            self.creationDate = profile.creationDate
-        }
-
-        init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            level = try container.decode(Int.self, forKey: .level)
-            currentXP = try container.decode(Int.self, forKey: .currentXP)
-            xpForNextLevel = try container.decode(Int.self, forKey: .xpForNextLevel)
-            longestStreak = try container.decode(Int.self, forKey: .longestStreak)
-            streakFreezes = try container.decodeIfPresent(Int.self, forKey: .streakFreezes) ?? 0
-            creationDate = try container.decode(Date.self, forKey: .creationDate)
-        }
-
-        func toModel() -> PlayerProfile {
-            let model = PlayerProfile()
-            model.level = level
-            model.currentXP = currentXP
-            model.xpForNextLevel = xpForNextLevel
-            model.longestStreak = longestStreak
-            model.streakFreezes = streakFreezes
-            model.creationDate = creationDate
-            return model
         }
     }
 
@@ -386,5 +316,48 @@ public final class HabitDataService: Sendable {
             model.progress = progress
             return model
         }
+    }
+}
+
+private struct PlayerProfileDTO: Codable {
+    let level: Int
+    let currentXP: Int
+    let xpForNextLevel: Int
+    let longestStreak: Int
+    let streakFreezes: Int
+    let creationDate: Date
+
+    enum CodingKeys: String, CodingKey {
+        case level, currentXP, xpForNextLevel, longestStreak, streakFreezes, creationDate
+    }
+
+    init(from profile: PlayerProfile) {
+        self.level = profile.level
+        self.currentXP = profile.currentXP
+        self.xpForNextLevel = profile.xpForNextLevel
+        self.longestStreak = profile.longestStreak
+        self.streakFreezes = profile.streakFreezes
+        self.creationDate = profile.creationDate
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        level = try container.decode(Int.self, forKey: .level)
+        currentXP = try container.decode(Int.self, forKey: .currentXP)
+        xpForNextLevel = try container.decode(Int.self, forKey: .xpForNextLevel)
+        longestStreak = try container.decode(Int.self, forKey: .longestStreak)
+        streakFreezes = try container.decodeIfPresent(Int.self, forKey: .streakFreezes) ?? 0
+        creationDate = try container.decode(Date.self, forKey: .creationDate)
+    }
+
+    func toModel() -> PlayerProfile {
+        let model = PlayerProfile()
+        model.level = level
+        model.currentXP = currentXP
+        model.xpForNextLevel = xpForNextLevel
+        model.longestStreak = longestStreak
+        model.streakFreezes = streakFreezes
+        model.creationDate = creationDate
+        return model
     }
 }

@@ -5,7 +5,6 @@ import SwiftData
 /// Legacy bridge for DataExportService to maintain compatibility with the DataManagement feature.
 /// Delegates logic to HabitDataService in HabitQuestCore.
 enum DataExportService {
-
     static func generateExportFilename() -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd_HHmm"

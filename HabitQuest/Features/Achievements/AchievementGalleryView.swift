@@ -5,7 +5,7 @@ import SwiftUI
 public struct AchievementGalleryView: View {
     public let achievements: [Achievement]
     @State private var selectedAchievement: Achievement?
-    @State private var selectedCategory: AchievementCategory? = nil
+    @State private var selectedCategory: AchievementCategory?
     @Environment(\.dismiss) private var dismiss
 
     public let preselectedAchievement: Achievement?

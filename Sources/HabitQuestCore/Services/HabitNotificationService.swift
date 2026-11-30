@@ -12,7 +12,7 @@ private let logger = Logger(subsystem: "com.habitquest.core", category: "HabitNo
 /// Unified service for managing habit-related notifications and contextual reminders.
 /// Consolidated from legacy SmartNotificationService, NotificationManager, and BehavioralAdaptationService.
 @MainActor
-public final class HabitNotificationService: NSObject, UNUserNotificationCenterDelegate, Sendable {
+public final class HabitNotificationService: NSObject, UNUserNotificationCenterDelegate {
     public static let shared = HabitNotificationService()
 
     private let notificationCenter = UNUserNotificationCenter.current()
@@ -249,7 +249,8 @@ public final class HabitNotificationService: NSObject, UNUserNotificationCenterD
     private func scheduleMotivationalNudge(for habit: Habit) async throws {
         let content = UNMutableNotificationContent()
         content.title = "💪 Re-engage!"
-        content.body = "Remember why you started '\(habit.name)'. Taking one small step today can restore your momentum."
+        content.body = "Remember why you started '\(habit.name)'. Taking one small step today "
+            + "can restore your momentum."
         content.sound = .default
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 7200, repeats: false)

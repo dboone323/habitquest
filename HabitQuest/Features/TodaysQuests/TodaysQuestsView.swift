@@ -17,7 +17,7 @@ public struct TodaysQuestsView: View {
     @State private var celebrationDismissTask: Task<Void, Never>?
     @State private var celebrationXP = 0
     @State private var celebrationTitle = ""
-    @State private var celebrationExtraMessage: String? = nil
+    @State private var celebrationExtraMessage: String?
 
     public var body: some View {
         NavigationView {

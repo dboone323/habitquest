@@ -26,6 +26,10 @@
 	<string>HabitQuest uses Face ID or Touch ID to protect your habit data.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>HabitQuest reads your movement and sleep data from Apple Health to automatically complete linked habits.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>HabitQuest uses your location only when you enable location-based habit reminders in Settings.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>HabitQuest uses your location in the background only when you opt in to location-based habit reminders in Settings.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

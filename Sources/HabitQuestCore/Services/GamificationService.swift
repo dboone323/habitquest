@@ -11,7 +11,7 @@ private let logger = Logger(subsystem: "com.habitquest.core", category: "Gamific
 /// Comprehensive service for managing all game-like elements of the habit tracking experience.
 /// Consolidated from legacy XPService, LevelingSystem, and AchievementService.
 @MainActor
-public struct GamificationService: Sendable {
+public struct GamificationService {
     public init() {}
 
     // MARK: - XP & Leveling Logic
@@ -46,10 +46,9 @@ public struct GamificationService: Sendable {
             profile.streakFreezes += levelsGained
             profile.level = newLevel
             profile.xpForNextLevel = calculateXPForNextLevel(forLevel: newLevel)
-            logger
-                .info(
-                    "Level up! New level: \(newLevel). Awarded \(levelsGained) streak freeze(s). Total: \(profile.streakFreezes)"
-                )
+            let message = "Level up! New level: \(newLevel). Awarded \(levelsGained) streak freeze(s). "
+                + "Total: \(profile.streakFreezes)"
+            logger.info("\(message)")
         }
 
         return (leveledUp: leveledUp, newLevel: newLevel)

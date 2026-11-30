@@ -29,6 +29,7 @@ public struct HealthMetricsSnapshot: Sendable, Equatable {
 public class HealthKitService: ObservableObject {
     public static let shared = HealthKitService()
     private let healthStore = HKHealthStore()
+    private static let optInKey = "healthKitSyncEnabled"
 
     @Published public var isAuthorized = false
     @Published public var stepCount: Int = 0
@@ -45,7 +46,13 @@ public class HealthKitService: ObservableObject {
     }
 
     private init() {
-        checkAuthorizationStatus()
+        let optedIn = UserDefaults.standard.bool(forKey: Self.optInKey)
+        isAuthorized = optedIn && HKHealthStore.isHealthDataAvailable()
+        if isAuthorized {
+            Task { @MainActor in
+                await fetchTodayStats()
+            }
+        }
     }
 
     /// Request authorization to read health data (movement + sleep only; no writes)
@@ -67,38 +74,21 @@ public class HealthKitService: ObservableObject {
         }
 
         try await healthStore.requestAuthorization(toShare: [], read: readTypes)
-        checkAuthorizationStatus()
+        // HealthKit intentionally hides read-only authorization status from authorizationStatus(for:),
+        // which only reflects write/sharing permission. Track the user's explicit opt-in instead.
+        UserDefaults.standard.set(true, forKey: Self.optInKey)
+        isAuthorized = true
+        await fetchTodayStats()
     }
 
-    private func checkAuthorizationStatus() {
-        guard HKHealthStore.isHealthDataAvailable() else {
-            isAuthorized = false
-            return
-        }
-
-        guard
-            let stepType = HKObjectType.quantityType(forIdentifier: .stepCount),
-            let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned),
-            let sleepType = HKObjectType.categoryType(forIdentifier: .sleepAnalysis)
-        else {
-            isAuthorized = false
-            return
-        }
-
-        let stepStatus = healthStore.authorizationStatus(for: stepType)
-        let energyStatus = healthStore.authorizationStatus(for: energyType)
-        let sleepStatus = healthStore.authorizationStatus(for: sleepType)
-
-        // Note: HealthKit hides read-only authorization status by design (.notDetermined or .sharingDenied)
-        // when no write permission is requested, so we treat non-denied as ready to query safely.
-        let anyAuthorized = stepStatus != .sharingDenied || energyStatus != .sharingDenied || sleepStatus !=
-            .sharingDenied
-        Task { @MainActor in
-            isAuthorized = anyAuthorized
-            if isAuthorized {
-                await fetchTodayStats()
-            }
-        }
+    /// Disconnect Apple Health sync (user opt-out in Settings)
+    public func disconnect() {
+        UserDefaults.standard.set(false, forKey: Self.optInKey)
+        isAuthorized = false
+        stepCount = 0
+        activeEnergy = 0.0
+        sleepHours = 0.0
+        statusMessage = nil
     }
 
     /// Fetch today's health statistics from HealthKit (movement + sleep only)

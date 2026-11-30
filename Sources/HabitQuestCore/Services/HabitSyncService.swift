@@ -14,7 +14,7 @@ private let logger = Logger(subsystem: "com.habitquest.core", category: "HabitSy
 /// Comprehensive service for managing CloudKit synchronization and data availability.
 /// Replaces the monolithic CloudKitSyncManager.
 @MainActor
-public final class HabitSyncService: ObservableObject, Sendable {
+public final class HabitSyncService: ObservableObject {
     public static let shared = HabitSyncService()
 
     /// Current synchronization status.
