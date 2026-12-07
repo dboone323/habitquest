@@ -74,10 +74,16 @@ public final class HabitNotificationService: NSObject, UNUserNotificationCenterD
         logger.info("Cancelled notifications for habit: \(habitId.uuidString)")
     }
 
-    /// Cancels existing pending notifications for a habit and reschedules calendar reminders if enabled.
-    public func rescheduleReminders(for habit: Habit) async {
-        cancelNotifications(for: habit.id)
-        guard habit.reminderTime != nil else { return }
+    public enum CalendarReminderOutcome: Equatable, Sendable {
+        case cleared
+        case authorizationRequired([String])
+        case submitted([String])
+        case submissionFailed([String])
+    }
+
+    /// Cancels existing notifications and reconciles the habit's current reminder configuration.
+    @discardableResult
+    public func rescheduleReminders(for habit: Habit) async -> CalendarReminderOutcome {
         await scheduleCalendarReminders(for: habit)
     }
 
@@ -145,13 +151,9 @@ public final class HabitNotificationService: NSObject, UNUserNotificationCenterD
         }
     }
 
-    /// Schedules repeating local calendar notifications matching the habit's reminder time and schedule.
-    public func scheduleCalendarReminders(for habit: Habit) async {
-        cancelNotifications(for: habit.id)
-        let triggerComponents = notificationTriggerDateComponents(for: habit)
-        guard !triggerComponents.isEmpty else { return }
-
-        for components in triggerComponents {
+    /// The exact repeating calendar requests the system adapter submits for this habit.
+    public func calendarReminderRequests(for habit: Habit) -> [UNNotificationRequest] {
+        notificationTriggerDateComponents(for: habit).map { components in
             let content = UNMutableNotificationContent()
             content.title = "Quest Reminder"
             content.body = "Time for your habit: \(habit.name)"
@@ -165,10 +167,41 @@ public final class HabitNotificationService: NSObject, UNUserNotificationCenterD
             } else {
                 "daily"
             }
-            let identifier = "scheduled_\(habit.id.uuidString)_\(suffix)"
-            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
-            try? await notificationCenter.add(request)
+            return UNNotificationRequest(
+                identifier: "scheduled_\(habit.id.uuidString)_\(suffix)",
+                content: content,
+                trigger: trigger
+            )
         }
+    }
+
+    /// Schedules calendar reminders without silently treating a permission failure as success.
+    @discardableResult
+    public func scheduleCalendarReminders(for habit: Habit) async -> CalendarReminderOutcome {
+        cancelNotifications(for: habit.id)
+        let requests = calendarReminderRequests(for: habit)
+        guard !requests.isEmpty else { return .cleared }
+
+        let status = await notificationCenter.notificationSettings().authorizationStatus
+        let authorized: Bool
+        #if os(iOS)
+            authorized = [.authorized, .provisional, .ephemeral].contains(status)
+        #else
+            authorized = [.authorized, .provisional].contains(status)
+        #endif
+        let identifiers = requests.map(\.identifier)
+        guard authorized else { return .authorizationRequired(identifiers) }
+
+        var failed: [String] = []
+        for request in requests {
+            do {
+                try await notificationCenter.add(request)
+            } catch {
+                failed.append(request.identifier)
+                logger.error("Calendar reminder submission failed: \(error.localizedDescription)")
+            }
+        }
+        return failed.isEmpty ? .submitted(identifiers) : .submissionFailed(failed)
     }
 
     // MARK: - Smart Contextual Reminders

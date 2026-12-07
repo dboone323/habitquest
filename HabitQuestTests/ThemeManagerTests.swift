@@ -8,14 +8,14 @@ import XCTest
 final class ThemeManagerTests: XCTestCase {
     var themeManager: HabitQuestCore.ThemeManager!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         themeManager = ThemeManager()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         themeManager = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Initialization Tests

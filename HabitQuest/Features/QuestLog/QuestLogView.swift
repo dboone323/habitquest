@@ -9,7 +9,7 @@ public struct QuestLogView: View {
     @Environment(\.modelContext) private var modelContext
 
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer {
             VStack {
                 if viewModel.allHabits.isEmpty {
                     EmptyQuestLogView()
@@ -189,7 +189,7 @@ private struct AddEditQuestView: View {
     }
 
     var body: some View {
-        NavigationView {
+        HabitNavigationContainer(isSheet: true) {
             Form {
                 QuestFormSections(
                     draft: $draft,

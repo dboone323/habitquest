@@ -29,8 +29,18 @@ final class ProfileViewTests: XCTestCase {
 
     @MainActor
     func testProfileViewInitialization() {
-        let view = ProfileView()
-        XCTAssertNotNil(view.body)
+        let view = ProfileView().modelContainer(container)
+        #if os(macOS)
+            let controller = NSHostingController(rootView: view)
+            controller.view.frame = CGRect(x: 0, y: 0, width: 640, height: 480)
+            controller.view.layoutSubtreeIfNeeded()
+        #else
+            let controller = UIHostingController(rootView: view)
+            controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+            controller.view.layoutIfNeeded()
+        #endif
+        XCTAssertGreaterThan(controller.view.bounds.width, 0)
+        XCTAssertGreaterThan(controller.view.bounds.height, 0)
     }
 
     // MARK: - AchievementsSection Tests
@@ -93,7 +103,16 @@ final class ProfileViewTests: XCTestCase {
     func testAchievementGalleryViewInitialization() {
         let achievements = AchievementService.createDefaultAchievements()
         let gallery = AchievementGalleryView(achievements: achievements)
-        XCTAssertNotNil(gallery.body)
+        #if os(macOS)
+            let controller = NSHostingController(rootView: gallery)
+            controller.view.frame = CGRect(x: 0, y: 0, width: 640, height: 480)
+            controller.view.layoutSubtreeIfNeeded()
+        #else
+            let controller = UIHostingController(rootView: gallery)
+            controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+            controller.view.layoutIfNeeded()
+        #endif
+        XCTAssertGreaterThan(controller.view.bounds.height, 0)
     }
 
     @MainActor

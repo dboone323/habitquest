@@ -18,17 +18,22 @@ public struct HabitQuestApp: App {
     public init() {}
 
     private let containerResult: SharedModelContainer.ContainerResult? = {
-        do {
-            return try SharedModelContainer.createContainerWithMigrationStatus(inMemoryOnly: false)
-        } catch {
-            print("❌ Failed to create ModelContainer: \(error)")
+        #if TESTING && os(macOS)
+            // The native test app must not open the owner's shared store.
+            return try? SharedModelContainer.createContainerWithMigrationStatus(inMemoryOnly: true)
+        #else
             do {
-                return try SharedModelContainer.createContainerWithMigrationStatus(inMemoryOnly: true)
+                return try SharedModelContainer.createContainerWithMigrationStatus(inMemoryOnly: false)
             } catch {
-                print("❌ Failed to create fallback ModelContainer: \(error)")
-                return nil
+                print("❌ Failed to create ModelContainer: \(error)")
+                do {
+                    return try SharedModelContainer.createContainerWithMigrationStatus(inMemoryOnly: true)
+                } catch {
+                    print("❌ Failed to create fallback ModelContainer: \(error)")
+                    return nil
+                }
             }
-        }
+        #endif
     }()
 
     var sharedModelContainer: ModelContainer? {

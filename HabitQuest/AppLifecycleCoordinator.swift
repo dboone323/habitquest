@@ -17,11 +17,13 @@ enum HabitQuestLifecycleCoordinator {
             "hq_dynamic_type_opt_in": true,
         ])
 
-        DataMigrationService.runIfNeeded()
+        #if !TESTING || !os(macOS)
+            DataMigrationService.runIfNeeded()
 
-        if AppSecurePreferenceStore.bool(forKey: "hq.biometric_enabled") == nil {
-            _ = AppSecurePreferenceStore.set(false, forKey: "hq.biometric_enabled")
-        }
+            if AppSecurePreferenceStore.bool(forKey: "hq.biometric_enabled") == nil {
+                _ = AppSecurePreferenceStore.set(false, forKey: "hq.biometric_enabled")
+            }
+        #endif
 
         #if os(iOS)
             Task {

@@ -260,8 +260,10 @@ public struct HabitWidgetEntryView: View {
             HabitWidgetSmallView(entry: entry)
         case .systemMedium:
             HabitWidgetMediumView(entry: entry)
-        case .accessoryCircular:
-            HabitWidgetAccessoryCircularView(entry: entry)
+        #if os(iOS)
+            case .accessoryCircular:
+                HabitWidgetAccessoryCircularView(entry: entry)
+        #endif
         default:
             HabitWidgetMediumView(entry: entry)
         }
@@ -281,6 +283,10 @@ public struct HabitQuestWidget: Widget {
         }
         .configurationDisplayName("Habit Tracker")
         .description("Track your daily habits from the Home Screen and Lock Screen.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+        #if os(iOS)
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+        #else
+            .supportedFamilies([.systemSmall, .systemMedium])
+        #endif
     }
 }

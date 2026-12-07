@@ -20,7 +20,7 @@ public struct TodaysQuestsView: View {
     @State private var celebrationExtraMessage: String?
 
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer {
             VStack {
                 if viewModel.todaysHabits.isEmpty {
                     EmptyStateView()
@@ -321,7 +321,11 @@ private struct QuestRowView: View {
                     .font(.title2)
                     .foregroundColor(isCompleted ? .green : .secondary)
             }
+            #if os(macOS)
+            .buttonStyle(.borderless)
+            #endif
             .accessibilityLabel(isCompleted ? "Mark incomplete" : "Mark complete")
+            .accessibilityIdentifier("questCompletion-\(habit.id.uuidString)")
         }
         .padding(.vertical, 4)
     }
@@ -336,7 +340,7 @@ private struct AddQuestView: View {
     @State private var draft = QuestFormDraft()
 
     var body: some View {
-        NavigationView {
+        HabitNavigationContainer(isSheet: true) {
             Form {
                 if !suggestions.isEmpty {
                     Section("Suggestions") {

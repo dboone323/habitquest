@@ -13,7 +13,7 @@ import XCTest
 final class CloudKitSyncManagerTests: XCTestCase {
     private var sut: CloudKitSyncManager!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         sut = CloudKitSyncManager.shared
         sut.conflictResolution = .serverWins
     }

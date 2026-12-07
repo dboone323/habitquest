@@ -155,7 +155,7 @@ final class AchievementTests: XCTestCase {
 
     func testAchievementProgress() {
         // Test progress tracking
-        var achievement = HabitQuestCore.Achievement(
+        let achievement = HabitQuestCore.Achievement(
             name: "Progress Test",
             description: "Testing progress",
             iconName: "star",
@@ -178,7 +178,7 @@ final class AchievementTests: XCTestCase {
 
     func testAchievementUnlocking() {
         // Test unlocking functionality
-        var achievement = HabitQuestCore.Achievement(
+        let achievement = HabitQuestCore.Achievement(
             name: "Unlock Test",
             description: "Testing unlock",
             iconName: "level",

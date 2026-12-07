@@ -13,11 +13,30 @@ public struct DataManagementView: View {
     @ObservedObject private var locationManager = LocationReminderManager.shared
     @State private var isRequestingHealthAuth = false
 
+    private var healthConnectionStatus: String {
+        guard healthKitService.isHealthDataAvailable else { return "Unavailable" }
+        return healthKitService.isAuthorized ? "Connected" : "Not Connected"
+    }
+
+    private var appearanceSelection: Binding<ThemeAppearanceMode> {
+        Binding(
+            get: { themeManager.appearanceMode },
+            set: { mode in
+                // The AppKit segmented picker can call the setter while
+                // SwiftUI is updating views. Apply the shared change afterward.
+                Task { @MainActor in
+                    guard themeManager.appearanceMode != mode else { return }
+                    themeManager.appearanceMode = mode
+                }
+            }
+        )
+    }
+
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer {
             List {
                 Section(header: Text("Appearance")) {
-                    Picker("Theme", selection: $themeManager.appearanceMode) {
+                    Picker("Theme", selection: appearanceSelection) {
                         ForEach(ThemeAppearanceMode.allCases) { mode in
                             Text(mode.displayName).tag(mode)
                         }
@@ -30,9 +49,7 @@ public struct DataManagementView: View {
                     HStack {
                         Label("Movement & Sleep Sync", systemImage: "heart.text.square")
                         Spacer()
-                        Text(healthKitService.isHealthDataAvailable
-                            ? (healthKitService.isAuthorized ? "Connected" : "Not Connected")
-                            : "Unavailable")
+                        Text(healthConnectionStatus)
                             .foregroundColor(.secondary)
                     }
 

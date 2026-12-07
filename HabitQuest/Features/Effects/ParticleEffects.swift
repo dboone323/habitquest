@@ -10,11 +10,39 @@ import HabitQuestCore
 import SpriteKit
 import SwiftUI
 
+#if os(macOS)
+    /// Decorative SpriteKit content must not capture native mouse events.
+    private final class NoninteractiveParticleSKView: SKView {
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
+    }
+
+    private struct NativeParticleSurface: NSViewRepresentable {
+        let scene: SKScene
+
+        func makeNSView(context: Context) -> SKView {
+            let view = NoninteractiveParticleSKView()
+            view.allowsTransparency = true
+            view.presentScene(scene)
+            return view
+        }
+
+        func updateNSView(_ view: SKView, context: Context) {
+            if view.scene !== scene {
+                view.presentScene(scene)
+            }
+        }
+    }
+#endif
+
 /// SpriteKit scene for particle effects.
 class ParticleScene: SKScene {
     override func didMove(to view: SKView) {
         view.allowsTransparency = true
-        view.backgroundColor = .clear
+        #if os(iOS)
+            view.backgroundColor = .clear
+        #endif
         backgroundColor = .clear
         scaleMode = .resizeFill
         if view.bounds.size.width > 0 {
@@ -162,9 +190,28 @@ struct ParticleEffectView: View {
     var body: some View {
         if trigger {
             GeometryReader { geometry in
-                SpriteView(scene: scene, options: [.allowsTransparency])
-                    .onAppear {
-                        let sceneSize = geometry.size.width > 0 ? geometry.size : CGSize(width: 400, height: 850)
+                Group {
+                    #if os(macOS)
+                        NativeParticleSurface(scene: scene)
+                    #else
+                        SpriteView(scene: scene, options: [.allowsTransparency])
+                    #endif
+                }
+                .accessibilityHidden(true)
+                .onAppear {
+                    let sceneSize = geometry.size.width > 0 ? geometry.size : CGSize(width: 400, height: 850)
+                    scene.size = sceneSize
+                    let center = CGPoint(
+                        x: sceneSize.width / 2,
+                        y: sceneSize.height * 0.55
+                    )
+                    emit(at: center)
+                }
+                .onChange(of: trigger) { _, newValue in
+                    if newValue {
+                        let sceneSize = geometry.size.width > 0
+                            ? geometry.size
+                            : CGSize(width: 400, height: 850)
                         scene.size = sceneSize
                         let center = CGPoint(
                             x: sceneSize.width / 2,
@@ -172,21 +219,9 @@ struct ParticleEffectView: View {
                         )
                         emit(at: center)
                     }
-                    .onChange(of: trigger) { _, newValue in
-                        if newValue {
-                            let sceneSize = geometry.size.width > 0
-                                ? geometry.size
-                                : CGSize(width: 400, height: 850)
-                            scene.size = sceneSize
-                            let center = CGPoint(
-                                x: sceneSize.width / 2,
-                                y: sceneSize.height * 0.55
-                            )
-                            emit(at: center)
-                        }
-                    }
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             }
         }
     }

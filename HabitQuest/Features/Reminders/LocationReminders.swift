@@ -105,7 +105,12 @@ public final class LocationReminderManager: NSObject, ObservableObject {
 
         if enabled {
             requestAuthorization()
-            if authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse {
+            #if os(iOS)
+                let authorized = authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse
+            #else
+                let authorized = authorizationStatus == .authorizedAlways
+            #endif
+            if authorized {
                 startAllMonitoring()
             }
         } else {

@@ -28,9 +28,12 @@ final class DataManagementViewTests: XCTestCase {
     @MainActor
     func testDataManagementViewInitialization() {
         let themeManager = ThemeManager()
-        let controller = UIHostingController(
-            rootView: DataManagementView().environmentObject(themeManager)
-        )
+        let view = DataManagementView().environmentObject(themeManager)
+        #if os(macOS)
+            let controller = NSHostingController(rootView: view)
+        #else
+            let controller = UIHostingController(rootView: view)
+        #endif
         XCTAssertNotNil(controller.view)
     }
 

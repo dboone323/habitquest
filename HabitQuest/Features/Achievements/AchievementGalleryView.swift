@@ -41,7 +41,7 @@ public struct AchievementGalleryView: View {
     }
 
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer(isSheet: true) {
             ScrollView {
                 VStack(spacing: 20) {
                     // Summary Header Card
@@ -270,7 +270,7 @@ public struct AchievementDetailSheet: View {
     }
 
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer(isSheet: true) {
             VStack(spacing: 24) {
                 // Icon Display
                 ZStack {

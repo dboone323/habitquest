@@ -52,27 +52,36 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-spm-
 
-      - name: 🔧 Install SwiftFormat
+      - name: 🔧 Install pinned quality tools
         run: |
-          # Pin SwiftFormat to the version used locally so lint results are
-          # deterministic across local and CI (avoids version drift flagging
-          # already-formatted files as violations).
-          curl -fsSL -o swiftformat.zip https://github.com/nicklockwood/SwiftFormat/releases/download/0.63.0/swiftformat.zip
-          unzip -o -q swiftformat.zip
-          chmod +x swiftformat
-          sudo mv swiftformat /usr/local/bin/swiftformat
-          swiftformat --version
+          tools_dir="$RUNNER_TEMP/habitquest-quality-tools"
+          mkdir -p "$tools_dir/format" "$tools_dir/lint"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            https://github.com/nicklockwood/SwiftFormat/releases/download/0.63.0/swiftformat.zip \
+            -o "$tools_dir/swiftformat.zip"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            https://github.com/realm/SwiftLint/releases/download/0.65.1/portable_swiftlint.zip \
+            -o "$tools_dir/swiftlint.zip"
+          (
+            cd "$tools_dir"
+            cat <<'CHECKSUMS' | shasum -a 256 --check
+          28c7802e11fa5ae113d903066439c6bb1be20a8ac1ad9709c42616a7e273fb0f  swiftformat.zip
+          c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0  swiftlint.zip
+          CHECKSUMS
+          )
+          unzip -q "$tools_dir/swiftformat.zip" -d "$tools_dir/format"
+          unzip -q "$tools_dir/swiftlint.zip" -d "$tools_dir/lint"
+          # Exact paths: the macOS image also ships a different SwiftFormat.
+          test "$("$tools_dir/format/swiftformat" --version)" = "0.63.0"
+          test "$("$tools_dir/lint/swiftlint" version)" = "0.65.1"
 
       - name: 🎨 SwiftFormat Check
-        run: swiftformat . --config .swiftformat --lint --verbose
+        run: |
+          "$RUNNER_TEMP/habitquest-quality-tools/format/swiftformat" . --config .swiftformat --cache ignore --lint --verbose
 
       - name: 🔍 SwiftLint
         run: |
-          if command -v swiftlint >/dev/null 2>&1; then
-            swiftlint --strict --reporter github-actions-logging
-          else
-            echo "⚠️ SwiftLint check skipped (not installed)"
-          fi
+          "$RUNNER_TEMP/habitquest-quality-tools/lint/swiftlint" lint --strict --no-cache --reporter github-actions-logging
 
       - name: 📏 Check Line Length
         run: |
@@ -157,14 +166,6 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     needs: quality-checks
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - destination: "platform=iOS Simulator,name=iPhone 17,OS=latest"
-            name: iOS
-            scheme: HabitQuest
-
     steps:
       - name: 📥 Checkout Code
         uses: actions/checkout@5a4ac9002d0be2fb38bd78e4b4dbde5606d7042f  # v4
@@ -177,47 +178,21 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-deriveddata-
 
-      - name: 🏗️ Build (${{ matrix.name }})
-        run: |
-          echo "🔨 Building ${{ matrix.name }}..."
-          xcodebuild build \
-            -scheme ${{ matrix.scheme }} \
-            -destination '${{ matrix.destination }}' \
-            -configuration Debug \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: 🧪 Run Tests (${{ matrix.name }})
-        run: |
-          echo "🧪 Running tests on ${{ matrix.name }}..."
-          rm -rf TestResults.xcresult
-          export NSUnbufferedIO=YES
-          xcodebuild test \
-            -scheme ${{ matrix.scheme }} \
-            -destination '${{ matrix.destination }}' \
-            -configuration Debug \
-            -enableCodeCoverage YES \
-            -parallel-testing-enabled NO \
-            -maximum-parallel-testing-workers 1 \
-            -maximum-concurrent-test-simulator-destinations 1 \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            -resultBundlePath TestResults.xcresult
+      - name: 🧪 Run canonical macOS-first gate
+        env:
+          NSUnbufferedIO: "YES"
+        run: make test OUTPUT_DIR="$RUNNER_TEMP/habitquest-results"
 
       - name: 📊 Upload Test Results
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-results-${{ matrix.name }}
-          path: TestResults.xcresult
+          name: habitquest-test-results
+          path: ${{ runner.temp }}/habitquest-results/*.xcresult
           retention-days: 30
 
       - name: 📈 Generate Coverage Report
-        run: |
-          echo "📊 Generating code coverage report..."
-          xcrun xccov view --report --json TestResults.xcresult > coverage.json || true
+        run: xcrun xccov view --report --json "$RUNNER_TEMP/habitquest-results/TestResults_iOS.xcresult" > coverage.json
 
       - name: 📤 Upload Coverage
         uses: codecov/codecov-action@v5

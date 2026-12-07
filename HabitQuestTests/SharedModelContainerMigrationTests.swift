@@ -8,8 +8,8 @@ final class SharedModelContainerMigrationTests: XCTestCase {
     private var defaultsSuiteName: String!
     private var defaults: UserDefaults!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         tempDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("SharedModelContainerMigrationTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
@@ -17,14 +17,14 @@ final class SharedModelContainerMigrationTests: XCTestCase {
         defaults = UserDefaults(suiteName: defaultsSuiteName)!
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         if let defaultsSuiteName {
             UserDefaults.standard.removePersistentDomain(forName: defaultsSuiteName)
         }
         if let tempDirectory {
             try? FileManager.default.removeItem(at: tempDirectory)
         }
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     func testMigratesSeededLocalStoreToAppGroupStoreOnce() throws {

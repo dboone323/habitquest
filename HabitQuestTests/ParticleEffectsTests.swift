@@ -55,7 +55,7 @@ final class ParticleEffectsTests: XCTestCase {
         XCTAssertEqual(emitter.numParticlesToEmit, 100)
         XCTAssertEqual(emitter.particleLifetime, 1)
         XCTAssertEqual(emitter.particleBirthRate, 50)
-        XCTAssertEqual(emitter.particleColor, .orange)
+        assertParticleColor(emitter.particleColor, matches: .orange)
     }
 
     @MainActor
@@ -74,7 +74,26 @@ final class ParticleEffectsTests: XCTestCase {
         XCTAssertEqual(emitter.position, center)
         XCTAssertEqual(emitter.numParticlesToEmit, 50)
         XCTAssertEqual(emitter.particleLifetime, 1.5)
-        XCTAssertEqual(emitter.particleColor, .yellow)
+        assertParticleColor(emitter.particleColor, matches: .yellow)
+    }
+
+    private func assertParticleColor(
+        _ actual: SKColor,
+        matches expected: SKColor,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        #if os(macOS)
+            let actualComponents = actual.cgColor.components ?? []
+            let expectedComponents = expected.cgColor.components ?? []
+            XCTAssertEqual(actualComponents.count, 4, file: file, line: line)
+            XCTAssertEqual(expectedComponents.count, 4, file: file, line: line)
+            for (actual, expected) in zip(actualComponents, expectedComponents) {
+                XCTAssertEqual(actual, expected, accuracy: 0.001, file: file, line: line)
+            }
+        #else
+            XCTAssertEqual(actual, expected, file: file, line: line)
+        #endif
     }
 
     @MainActor
