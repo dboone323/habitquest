@@ -3,13 +3,13 @@ import Testing
 
 struct HealthQuestCoreTests {
     @Test
-    func modelInitialization() {
+    func `model initialization`() {
         let profile = HealthProfile(name: "Test User")
         #expect(profile.name == "Test User")
     }
 
     @Test
-    func bMICalculation() {
+    func `BMI calculation`() {
         let bmi = FitnessAnalyticsService.calculateBMI(weightInKg: 70.0, heightInMeters: 1.75)
         #expect(bmi != nil)
         if let bmi {

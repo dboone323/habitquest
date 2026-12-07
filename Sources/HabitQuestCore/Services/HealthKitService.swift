@@ -29,6 +29,8 @@ public struct HealthMetricsSnapshot: Sendable, Equatable {
 public class HealthKitService: ObservableObject {
     public static let shared = HealthKitService()
     private let healthStore = HKHealthStore()
+    private let defaults: UserDefaults
+    private var readSession = UUID()
     private static let optInKey = "healthKitSyncEnabled"
 
     @Published public var isAuthorized = false
@@ -45,8 +47,9 @@ public class HealthKitService: ObservableObject {
         HealthMetricsSnapshot(steps: stepCount, activeEnergy: activeEnergy, sleepHours: sleepHours)
     }
 
-    private init() {
-        let optedIn = UserDefaults.standard.bool(forKey: Self.optInKey)
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let optedIn = defaults.bool(forKey: Self.optInKey)
         isAuthorized = optedIn && HKHealthStore.isHealthDataAvailable()
         if isAuthorized {
             Task { @MainActor in
@@ -73,17 +76,20 @@ public class HealthKitService: ObservableObject {
             readTypes.insert(sleepType)
         }
 
+        let session = readSession
         try await healthStore.requestAuthorization(toShare: [], read: readTypes)
+        guard readSession == session, !Task.isCancelled else { return }
         // HealthKit intentionally hides read-only authorization status from authorizationStatus(for:),
         // which only reflects write/sharing permission. Track the user's explicit opt-in instead.
-        UserDefaults.standard.set(true, forKey: Self.optInKey)
+        defaults.set(true, forKey: Self.optInKey)
         isAuthorized = true
         await fetchTodayStats()
     }
 
     /// Disconnect Apple Health sync (user opt-out in Settings)
     public func disconnect() {
-        UserDefaults.standard.set(false, forKey: Self.optInKey)
+        readSession = UUID()
+        defaults.set(false, forKey: Self.optInKey)
         isAuthorized = false
         stepCount = 0
         activeEnergy = 0.0
@@ -102,29 +108,55 @@ public class HealthKitService: ObservableObject {
 
         let predicate = HKQuery.predicateForSamples(withStart: startOfDay, end: endOfDay, options: .strictStartDate)
 
+        await refreshMetrics(
+            readSteps: {
+                guard let type = HKObjectType.quantityType(forIdentifier: .stepCount) else { return 0 }
+                let samples = try await self.queryQuantitySamples(type: type, predicate: predicate)
+                return Int(samples.reduce(0.0) { $0 + $1.quantity.doubleValue(for: HKUnit.count()) })
+            },
+            readEnergy: {
+                guard let type = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned) else { return 0 }
+                let samples = try await self.queryQuantitySamples(type: type, predicate: predicate)
+                return samples.reduce(0.0) { $0 + $1.quantity.doubleValue(for: HKUnit.kilocalorie()) }
+            },
+            readSleep: {
+                guard let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return 0 }
+                let samples = try await self.querySleepSamples(type: type, predicate: predicate)
+                return samples.reduce(0.0) { $0 + ($1.endDate.timeIntervalSince($1.startDate) / 3600.0) }
+            }
+        )
+    }
+
+    // This is the production read sequence. No query that resumes after opt-out
+    // may publish data, clear an error, or start another HealthKit request.
+    func refreshMetrics(
+        readSteps: () async throws -> Int,
+        readEnergy: () async throws -> Double,
+        readSleep: () async throws -> Double
+    ) async {
+        let session = readSession
+        guard isCurrentRead(session) else { return }
         do {
-            if let stepType = HKObjectType.quantityType(forIdentifier: .stepCount) {
-                let stepSamples = try await queryQuantitySamples(type: stepType, predicate: predicate)
-                let totalSteps = stepSamples.reduce(0.0) { $0 + $1.quantity.doubleValue(for: HKUnit.count()) }
-                stepCount = Int(totalSteps)
-            }
+            let steps = try await readSteps()
+            guard isCurrentRead(session) else { return }
+            stepCount = steps
 
-            if let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned) {
-                let energySamples = try await queryQuantitySamples(type: energyType, predicate: predicate)
-                let totalEnergy = energySamples.reduce(0.0) { $0 + $1.quantity.doubleValue(for: HKUnit.kilocalorie()) }
-                activeEnergy = totalEnergy
-            }
+            let energy = try await readEnergy()
+            guard isCurrentRead(session) else { return }
+            activeEnergy = energy
 
-            if let sleepType = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
-                let sleepSamples = try await querySleepSamples(type: sleepType, predicate: predicate)
-                let totalSleepHours = sleepSamples
-                    .reduce(0.0) { $0 + ($1.endDate.timeIntervalSince($1.startDate) / 3600.0) }
-                sleepHours = totalSleepHours
-            }
+            let sleep = try await readSleep()
+            guard isCurrentRead(session) else { return }
+            sleepHours = sleep
             statusMessage = nil
         } catch {
+            guard isCurrentRead(session) else { return }
             statusMessage = "Unable to read Apple Health data: \(error.localizedDescription)"
         }
+    }
+
+    private func isCurrentRead(_ session: UUID) -> Bool {
+        isAuthorized && session == readSession && !Task.isCancelled
     }
 
     /// Automatically logs completion and awards XP for movement/sleep habits when thresholds are met.

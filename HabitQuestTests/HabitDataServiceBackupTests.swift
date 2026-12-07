@@ -66,7 +66,7 @@ final class HabitDataServiceBackupTests: XCTestCase {
         )
     }
 
-    func testImportLegacyBackupWithoutNewHabitFieldsSucceedsWithNilDefaults() throws {
+    func testImportLegacyBackupWithoutAchievementsOrNewHabitFields() throws {
         let legacyJSON = """
         {
           "profile": {
@@ -92,7 +92,6 @@ final class HabitDataServiceBackupTests: XCTestCase {
             }
           ],
           "logs": [],
-          "achievements": [],
           "exportDate": "2026-11-20T00:00:00Z"
         }
         """
@@ -108,5 +107,14 @@ final class HabitDataServiceBackupTests: XCTestCase {
         XCTAssertNil(restored.scheduledDays)
         XCTAssertNil(restored.customIntervalDays)
         XCTAssertNil(restored.reminderTime)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<PlayerProfile>()).first?.level, 2)
+        XCTAssertTrue(try context.fetch(FetchDescriptor<HabitQuestCore.Achievement>()).isEmpty)
+
+        var explicitNull = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        explicitNull["achievements"] = NSNull()
+        try dataService.importData(JSONSerialization.data(withJSONObject: explicitNull))
+        XCTAssertEqual(try context.fetch(FetchDescriptor<Habit>()).map(\.name), ["Legacy Habit"])
+        XCTAssertEqual(try context.fetch(FetchDescriptor<PlayerProfile>()).first?.level, 2)
+        XCTAssertTrue(try context.fetch(FetchDescriptor<HabitQuestCore.Achievement>()).isEmpty)
     }
 }

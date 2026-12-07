@@ -177,6 +177,16 @@ public final class HabitDataService {
             self.achievements = achievements.map { AchievementDTO(from: $0) }
             self.exportDate = exportDate
         }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            profile = try container.decode(PlayerProfileDTO.self, forKey: .profile)
+            habits = try container.decode([HabitDTO].self, forKey: .habits)
+            logs = try container.decode([HabitLogDTO].self, forKey: .logs)
+            // Older backups either omitted the list or recorded a null value.
+            achievements = try container.decodeIfPresent([AchievementDTO].self, forKey: .achievements) ?? []
+            exportDate = try container.decode(Date.self, forKey: .exportDate)
+        }
     }
 
     private struct HabitDTO: Codable {

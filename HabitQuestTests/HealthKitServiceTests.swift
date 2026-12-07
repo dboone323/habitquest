@@ -1,6 +1,6 @@
-import HabitQuestCore
 import SwiftData
 import XCTest
+@testable import HabitQuestCore
 
 final class HealthKitServiceTests: XCTestCase {
     private var container: ModelContainer!
@@ -21,6 +21,83 @@ final class HealthKitServiceTests: XCTestCase {
         container = nil
         modelContext = nil
         try await super.tearDown()
+    }
+
+    @MainActor
+    func testDisconnectInvalidatesPendingStepsEvenAfterReconnect() async throws {
+        let suite = "HealthKitServiceTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let service = HealthKitService(defaults: defaults)
+        service.isAuthorized = true
+
+        let started = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        var followOnReads = 0
+        let previous = Task { @MainActor in
+            await service.refreshMetrics(
+                readSteps: {
+                    started.continuation.finish()
+                    for await _ in release.stream {}
+                    return 8000
+                },
+                readEnergy: { followOnReads += 1
+                    return 500
+                },
+                readSleep: { followOnReads += 1
+                    return 8
+                }
+            )
+        }
+        for await _ in started.stream {}
+
+        service.disconnect()
+        XCTAssertEqual(service.currentSnapshot, HealthMetricsSnapshot())
+        service.isAuthorized = true
+        await service.refreshMetrics(readSteps: { 15 }, readEnergy: { 20 }, readSleep: { 1 })
+        release.continuation.finish()
+        await previous.value
+
+        XCTAssertEqual(followOnReads, 0)
+        XCTAssertEqual(service.currentSnapshot, HealthMetricsSnapshot(steps: 15, activeEnergy: 20, sleepHours: 1))
+        XCTAssertNil(service.statusMessage)
+    }
+
+    @MainActor
+    func testDisconnectClearsPartialMetricsAndSuppressesPendingReadError() async throws {
+        let suite = "HealthKitServiceTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let service = HealthKitService(defaults: defaults)
+        service.isAuthorized = true
+
+        let started = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        var sleepReads = 0
+        let pending = Task { @MainActor in
+            await service.refreshMetrics(
+                readSteps: { 600 },
+                readEnergy: {
+                    started.continuation.finish()
+                    for await _ in release.stream {}
+                    throw HealthKitError.notAuthorized
+                },
+                readSleep: { sleepReads += 1
+                    return 8
+                }
+            )
+        }
+        for await _ in started.stream {}
+
+        XCTAssertEqual(service.stepCount, 600)
+        service.disconnect()
+        release.continuation.finish()
+        await pending.value
+
+        XCTAssertFalse(service.isAuthorized)
+        XCTAssertEqual(sleepReads, 0)
+        XCTAssertEqual(service.currentSnapshot, HealthMetricsSnapshot())
+        XCTAssertNil(service.statusMessage)
     }
 
     @MainActor
