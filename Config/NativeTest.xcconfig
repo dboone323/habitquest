@@ -1,0 +1,8 @@
+#include "Test.xcconfig"
+
+// Native XCTest runs in its own preferences domain and cannot use owner provisioning.
+HABITQUEST_APP_BUNDLE_IDENTIFIER = com.DanielStevens.HabitQuest.NativeTests
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+CODE_SIGN_ENTITLEMENTS =
+REGISTER_APP_GROUPS = NO

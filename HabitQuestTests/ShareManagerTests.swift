@@ -15,7 +15,7 @@ import XCTest
 final class ShareManagerTests: XCTestCase {
     var manager: ShareManager!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         manager = ShareManager.shared
     }
 

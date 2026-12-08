@@ -92,8 +92,10 @@ struct QuestFormSections: View {
         Section("Quest Details") {
             TextField("Quest Name", text: $draft.name)
                 .accessibilityLabel("Text Field")
+                .accessibilityIdentifier("questNameField")
             TextField("Description", text: $draft.description, axis: .vertical)
                 .accessibilityLabel("Text Field")
+                .accessibilityIdentifier("questDescriptionField")
                 .lineLimit(3...6)
         }
 
@@ -103,6 +105,7 @@ struct QuestFormSections: View {
                     Text(freq.displayName).tag(freq)
                 }
             }
+            .accessibilityIdentifier("questFrequency")
 
             if draft.frequency == .custom || draft.frequency == .weekly {
                 WeekdaySchedulePicker(selectedDays: $draft.scheduledDays)
@@ -118,6 +121,7 @@ struct QuestFormSections: View {
         Section("Reminder") {
             Toggle("Daily Reminder", isOn: $draft.hasReminderTime)
                 .accessibilityLabel("Daily Reminder")
+                .accessibilityIdentifier("questReminderToggle")
 
             if draft.hasReminderTime {
                 DatePicker("Reminder Time", selection: $draft.reminderTime, displayedComponents: .hourAndMinute)
@@ -127,6 +131,7 @@ struct QuestFormSections: View {
         Section("Apple Health Auto-Fill") {
             Toggle("Sync with Apple Health", isOn: $draft.syncWithHealth)
                 .accessibilityLabel("Sync with Apple Health")
+                .accessibilityIdentifier("questHealthToggle")
 
             if draft.syncWithHealth {
                 Picker("Health Metric", selection: $draft.healthMetric) {
@@ -142,7 +147,9 @@ struct QuestFormSections: View {
                     Text("Daily Target (\(draft.healthMetric.unitLabel))")
                     Spacer()
                     TextField("Target", value: $draft.targetValue, format: .number)
+                    #if os(iOS)
                         .keyboardType(.decimalPad)
+                    #endif
                         .multilineTextAlignment(.trailing)
                         .frame(width: 90)
                 }

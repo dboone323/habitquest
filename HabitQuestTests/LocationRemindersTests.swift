@@ -14,7 +14,7 @@ import XCTest
 final class LocationRemindersTests: XCTestCase {
     var sut: LocationReminderManager!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         sut = LocationReminderManager.shared
     }
 
@@ -93,14 +93,6 @@ final class LocationRemindersTests: XCTestCase {
     }
 
     func testAuthorizationStatus() {
-        XCTAssertTrue(
-            [
-                CLAuthorizationStatus.notDetermined,
-                .restricted,
-                .denied,
-                .authorizedAlways,
-                .authorizedWhenInUse,
-            ].contains(sut.authorizationStatus)
-        )
+        XCTAssertEqual(sut.authorizationStatus, CLLocationManager().authorizationStatus)
     }
 }

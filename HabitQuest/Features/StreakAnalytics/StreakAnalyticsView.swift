@@ -12,7 +12,7 @@ public struct StreakAnalyticsView: View {
     }
 
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer {
             ScrollView {
                 LazyVStack(spacing: 20) {
                     if let errorMessage = viewModel.errorMessage {
@@ -70,13 +70,13 @@ public struct StreakAnalyticsView: View {
                         }
                     }
                 }
-            .onAppear {
-                viewModel.setupService(modelContext: modelContext)
-            }
-            .task {
-                viewModel.setupService(modelContext: modelContext)
-                await viewModel.loadAnalytics()
-            }
+                .onAppear {
+                    viewModel.setupService(modelContext: modelContext)
+                }
+                .task {
+                    viewModel.setupService(modelContext: modelContext)
+                    await viewModel.loadAnalytics()
+                }
         }
     }
 

@@ -1,6 +1,5 @@
 
 import HabitQuestCore
-
 import SwiftData
 import SwiftUI
 import XCTest
@@ -10,11 +9,11 @@ import XCTest
 final class HabitQuestAppTests: XCTestCase {
     private var app: HabitQuestApp!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         app = HabitQuestApp()
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         app = nil
     }
 

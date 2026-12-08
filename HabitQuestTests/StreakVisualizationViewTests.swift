@@ -1,31 +1,28 @@
 
 import HabitQuestCore
-
 import SwiftUI
 import XCTest
 @testable import HabitQuest
 
 @MainActor
 final class StreakVisualizationViewTests: XCTestCase {
+
     // MARK: - structStreakVisualizationView:View{ Tests
 
-    func testStreakVisualizationViewInitialization() {
-        // Given - Create test data for a habit and analytics
-        let habit = Habit(
-            name: "Test Habit",
-            habitDescription: "Test Description",
-            frequency: .daily,
-            category: .health,
-            difficulty: .easy
+    func testStreakVisualizationViewInitialization() throws {
+        let habit = Habit(name: "Morning walk", habitDescription: "", frequency: .daily)
+        let analytics = StreakAnalytics(
+            currentStreak: 7,
+            longestStreak: 10,
+            currentMilestone: StreakMilestone.predefinedMilestones.first,
+            nextMilestone: nil,
+            progressToNextMilestone: 1,
+            streakPercentile: 0.7
         )
-        habit.streak = 7
-
-        // Mock StreakAnalytics - using a simple struct initialization
-        // Note: Can't fully test without StreakAnalytics definition, but we can verify View exists
-
-        // Then - Verify view types exist and conform to View protocol
-        // This tests that the types are properly defined
-        XCTAssertTrue(true, "StreakVisualizationView exists and conforms to View")
+        let view = StreakVisualizationView(habit: habit, analytics: analytics, displayMode: .compact)
+        let image = try XCTUnwrap(ImageRenderer(content: view).cgImage)
+        XCTAssertGreaterThan(image.width, 0)
+        XCTAssertGreaterThan(image.height, 0)
     }
 
     func testStreakVisualizationViewProperties() {
@@ -43,14 +40,22 @@ final class StreakVisualizationViewTests: XCTestCase {
         XCTAssertNotNil(StreakVisualizationView.DisplayMode.milestone)
     }
 
-    func testStreakVisualizationViewMethods() {
-        // Given - StreakVisualizationView is a SwiftUI View with computed property 'body'
-        // SwiftUI Views don't have traditional "methods" to test
-
-        // Then - Verify the View type exists and is properly defined
-        // This is a minimal test for SwiftUI Views without ViewInspector
-        let viewType = StreakVisualizationView.self
-        XCTAssertTrue(viewType is any View.Type)
+    func testStreakVisualizationViewMethods() throws {
+        let habit = Habit(name: "Morning walk", habitDescription: "", frequency: .daily)
+        let analytics = StreakAnalytics(
+            currentStreak: 7,
+            longestStreak: 10,
+            currentMilestone: StreakMilestone.predefinedMilestones.first,
+            nextMilestone: nil,
+            progressToNextMilestone: 1,
+            streakPercentile: 0.7
+        )
+        for mode: StreakVisualizationView.DisplayMode in [.compact, .detailed, .heatMap, .milestone] {
+            let view = StreakVisualizationView(habit: habit, analytics: analytics, displayMode: mode)
+            let image = try XCTUnwrap(ImageRenderer(content: view.frame(width: 320, height: 360)).cgImage)
+            XCTAssertEqual(image.width, 320)
+            XCTAssertEqual(image.height, 360)
+        }
     }
 
     // MARK: - structStreakCelebrationView:View{ Tests
@@ -91,13 +96,12 @@ final class StreakVisualizationViewTests: XCTestCase {
         XCTAssertEqual(milestone.celebrationLevel, .basic)
     }
 
-    func testStreakCelebrationViewMethods() {
-        // Given - StreakCelebrationView is a SwiftUI View
-        // SwiftUI Views have private animation methods that can't be tested directly
-
-        // Then - Verify the View type exists
-        let viewType = StreakCelebrationView.self
-        XCTAssertTrue(viewType is any View.Type)
+    func testStreakCelebrationViewMethods() throws {
+        let milestone = try XCTUnwrap(StreakMilestone.predefinedMilestones.first)
+        let view = StreakCelebrationView(milestone: milestone, isPresented: .constant(true))
+        let image = try XCTUnwrap(ImageRenderer(content: view.frame(width: 320, height: 480)).cgImage)
+        XCTAssertEqual(image.width, 320)
+        XCTAssertEqual(image.height, 480)
     }
 
     // MARK: - structHeatMapDay:View{ Tests
@@ -135,18 +139,12 @@ final class StreakVisualizationViewTests: XCTestCase {
         XCTAssertLessThanOrEqual(testIntensity, 1.0)
     }
 
-    func testHeatMapDayMethods() {
-        // Given - HeatMapDay is a SwiftUI View with tooltip display logic
-        // Cannot test private state variables without ViewInspector
-
-        // Then - Verify the View type exists
-        let viewType = HeatMapDay.self
-        XCTAssertTrue(viewType is any View.Type)
-
-        // Verify edge case intensities
-        let minView = HeatMapDay(date: Date(), intensity: 0.0, isToday: false)
-        let maxView = HeatMapDay(date: Date(), intensity: 1.0, isToday: true)
-        XCTAssertNotNil(minView)
-        XCTAssertNotNil(maxView)
+    func testHeatMapDayMethods() throws {
+        for intensity in [0.0, 1.0] {
+            let view = HeatMapDay(date: .distantPast, intensity: intensity, isToday: false)
+            let image = try XCTUnwrap(ImageRenderer(content: view).cgImage)
+            XCTAssertEqual(image.width, 12)
+            XCTAssertEqual(image.height, 12)
+        }
     }
 }

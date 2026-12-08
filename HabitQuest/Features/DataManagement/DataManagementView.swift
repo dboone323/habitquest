@@ -10,13 +10,33 @@ public struct DataManagementView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = DataManagementViewModel()
     @ObservedObject private var healthKitService = HealthKitService.shared
+    @ObservedObject private var locationManager = LocationReminderManager.shared
     @State private var isRequestingHealthAuth = false
 
+    private var healthConnectionStatus: String {
+        guard healthKitService.isHealthDataAvailable else { return "Unavailable" }
+        return healthKitService.isAuthorized ? "Connected" : "Not Connected"
+    }
+
+    private var appearanceSelection: Binding<ThemeAppearanceMode> {
+        Binding(
+            get: { themeManager.appearanceMode },
+            set: { mode in
+                // The AppKit segmented picker can call the setter while
+                // SwiftUI is updating views. Apply the shared change afterward.
+                Task { @MainActor in
+                    guard themeManager.appearanceMode != mode else { return }
+                    themeManager.appearanceMode = mode
+                }
+            }
+        )
+    }
+
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer {
             List {
                 Section(header: Text("Appearance")) {
-                    Picker("Theme", selection: $themeManager.appearanceMode) {
+                    Picker("Theme", selection: appearanceSelection) {
                         ForEach(ThemeAppearanceMode.allCases) { mode in
                             Text(mode.displayName).tag(mode)
                         }
@@ -29,20 +49,26 @@ public struct DataManagementView: View {
                     HStack {
                         Label("Movement & Sleep Sync", systemImage: "heart.text.square")
                         Spacer()
-                        Text(healthKitService.isHealthDataAvailable ? (healthKitService.isAuthorized ? "Connected" : "Not Connected") : "Unavailable")
+                        Text(healthConnectionStatus)
                             .foregroundColor(.secondary)
                     }
 
                     Button {
-                        isRequestingHealthAuth = true
-                        Task {
-                            do {
-                                try await healthKitService.requestAuthorization()
-                            } catch {
-                                viewModel.errorMessage = error.localizedDescription
-                                viewModel.showingError = true
+                        if healthKitService.isAuthorized {
+                            Task {
+                                await healthKitService.fetchTodayStats()
                             }
-                            isRequestingHealthAuth = false
+                        } else {
+                            isRequestingHealthAuth = true
+                            Task {
+                                do {
+                                    try await healthKitService.requestAuthorization()
+                                } catch {
+                                    viewModel.errorMessage = error.localizedDescription
+                                    viewModel.showingError = true
+                                }
+                                isRequestingHealthAuth = false
+                            }
                         }
                     } label: {
                         if isRequestingHealthAuth {
@@ -57,6 +83,12 @@ public struct DataManagementView: View {
                     .disabled(isRequestingHealthAuth)
                     .accessibilityLabel("Connect Apple Health")
 
+                    if healthKitService.isAuthorized {
+                        Button("Disconnect Apple Health", role: .destructive) {
+                            healthKitService.disconnect()
+                        }
+                    }
+
                     if let statusMessage = healthKitService.statusMessage {
                         Text(statusMessage)
                             .font(.caption)
@@ -66,6 +98,21 @@ public struct DataManagementView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
+                }
+
+                Section(header: Text("Location Reminders")) {
+                    Toggle(
+                        "Enable Location Reminders",
+                        isOn: Binding(
+                            get: { locationManager.isLocationRemindersEnabled },
+                            set: { locationManager.setLocationRemindersEnabled($0) }
+                        )
+                    )
+                    .accessibilityLabel("Enable Location Reminders")
+
+                    Text("Optional: triggers habit reminders when arriving at or leaving saved places.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
 
                 Section(header: Text("Backup Your Progress")) {
@@ -127,11 +174,18 @@ public struct DataManagementView: View {
                 }
 
                 Section(header: Text("Streak Forgiveness & Gamification")) {
-                    Stepper("Grace Period: \(viewModel.forgivenessThreshold) days", value: $viewModel.forgivenessThreshold, in: 1...14)
-                        .accessibilityLabel("Streak forgiveness threshold")
-                    Text("Missed days will not reset your streak unless you miss more than \(viewModel.forgivenessThreshold) days.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    Stepper(
+                        "Grace Period: \(viewModel.forgivenessThreshold) days",
+                        value: $viewModel.forgivenessThreshold,
+                        in: 1...14
+                    )
+                    .accessibilityLabel("Streak forgiveness threshold")
+                    Text(
+                        "Missed days will not reset your streak unless you miss more than "
+                            + "\(viewModel.forgivenessThreshold) days."
+                    )
+                    .font(.caption)
+                    .foregroundColor(.secondary)
 
                     HStack {
                         Label("Streak Freezes", systemImage: "snowflake")

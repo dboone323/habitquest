@@ -12,7 +12,7 @@ public class QuestLogViewModel: ObservableObject {
 
     private var modelContext: ModelContext?
     private let logger = HabitQuestLogger(category: .uiCategory)
-    private(set) var lastReminderTask: Task<Void, Never>?
+    private(set) var lastReminderTask: Task<HabitNotificationService.CalendarReminderOutcome, Never>?
 
     /// Sets the model context and loads all habits.
     func setModelContext(_ context: ModelContext) {

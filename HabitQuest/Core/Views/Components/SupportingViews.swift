@@ -1,5 +1,4 @@
 import HabitQuestCore
-
 import SwiftUI
 
 // MARK: - Supporting Views
@@ -103,5 +102,29 @@ public struct AnalyticsExportView: View {
                 .fontWeight(.medium)
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Keeps the existing phone navigation and avoids a split sidebar for desktop-only screens and sheets.
+struct HabitNavigationContainer<Content: View>: View {
+    let isSheet: Bool
+    let content: () -> Content
+
+    init(isSheet: Bool = false, @ViewBuilder content: @escaping () -> Content) {
+        self.isSheet = isSheet
+        self.content = content
+    }
+
+    var body: some View {
+        #if os(macOS)
+            if isSheet {
+                NavigationStack(root: content)
+                    .frame(minWidth: 520, minHeight: 540)
+            } else {
+                NavigationStack(root: content)
+            }
+        #else
+            NavigationView(content: content)
+        #endif
     }
 }

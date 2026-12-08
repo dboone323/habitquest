@@ -9,7 +9,7 @@ public struct ProfileView: View {
     @State private var selectedAchievement: Achievement?
 
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer {
             ScrollView {
                 VStack(spacing: 20) {
                     // Character Avatar Section

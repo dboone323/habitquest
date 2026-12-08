@@ -72,6 +72,7 @@ public final class LocationReminderManager: NSObject, ObservableObject {
     @Published public var reminders: [LocationReminder] = []
     @Published public var authorizationStatus: CLAuthorizationStatus = .notDetermined
     @Published public var monitoringEnabled = false
+    @Published public var isLocationRemindersEnabled: Bool
 
     private lazy var locationManager: CLLocationManager = {
         let manager = CLLocationManager()
@@ -87,16 +88,38 @@ public final class LocationReminderManager: NSObject, ObservableObject {
 
     private let userDefaults = UserDefaults.standard
     private let remindersKey = "locationReminders"
+    private let optInKey = "locationRemindersEnabled"
 
     override private init() {
+        isLocationRemindersEnabled = UserDefaults.standard.bool(forKey: "locationRemindersEnabled")
         super.init()
         loadReminders()
         authorizationStatus = locationManager.authorizationStatus
     }
 
-    // MARK: - Authorization
+    // MARK: - Opt-In & Authorization
+
+    public func setLocationRemindersEnabled(_ enabled: Bool) {
+        isLocationRemindersEnabled = enabled
+        userDefaults.set(enabled, forKey: optInKey)
+
+        if enabled {
+            requestAuthorization()
+            #if os(iOS)
+                let authorized = authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse
+            #else
+                let authorized = authorizationStatus == .authorizedAlways
+            #endif
+            if authorized {
+                startAllMonitoring()
+            }
+        } else {
+            stopAllMonitoring()
+        }
+    }
 
     public func requestAuthorization() {
+        guard isLocationRemindersEnabled else { return }
         locationManager.requestAlwaysAuthorization()
     }
 
@@ -106,7 +129,7 @@ public final class LocationReminderManager: NSObject, ObservableObject {
         reminders.append(reminder)
         saveReminders()
 
-        if reminder.isEnabled {
+        if isLocationRemindersEnabled && reminder.isEnabled {
             startMonitoring(reminder)
         }
     }
@@ -119,7 +142,7 @@ public final class LocationReminderManager: NSObject, ObservableObject {
             reminders[index] = reminder
             saveReminders()
 
-            if reminder.isEnabled {
+            if isLocationRemindersEnabled && reminder.isEnabled {
                 startMonitoring(reminder)
             }
         }
@@ -136,6 +159,7 @@ public final class LocationReminderManager: NSObject, ObservableObject {
     // MARK: - Region Monitoring
 
     private func startMonitoring(_ reminder: LocationReminder) {
+        guard isLocationRemindersEnabled else { return }
         guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else {
             print("[LocationReminder] Region monitoring not available")
             return
@@ -151,6 +175,7 @@ public final class LocationReminderManager: NSObject, ObservableObject {
     }
 
     public func startAllMonitoring() {
+        guard isLocationRemindersEnabled else { return }
         for reminder in reminders where reminder.isEnabled {
             startMonitoring(reminder)
         }

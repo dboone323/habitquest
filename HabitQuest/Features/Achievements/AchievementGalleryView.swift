@@ -5,7 +5,7 @@ import SwiftUI
 public struct AchievementGalleryView: View {
     public let achievements: [Achievement]
     @State private var selectedAchievement: Achievement?
-    @State private var selectedCategory: AchievementCategory? = nil
+    @State private var selectedCategory: AchievementCategory?
     @Environment(\.dismiss) private var dismiss
 
     public let preselectedAchievement: Achievement?
@@ -41,7 +41,7 @@ public struct AchievementGalleryView: View {
     }
 
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer(isSheet: true) {
             ScrollView {
                 VStack(spacing: 20) {
                     // Summary Header Card
@@ -65,19 +65,19 @@ public struct AchievementGalleryView: View {
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            dismiss()
+                        }
+                        .accessibilityLabel("Done")
                     }
-                    .accessibilityLabel("Done")
                 }
-            }
-            .sheet(item: $selectedAchievement) { achievement in
-                if !achievement.isHidden || achievement.isUnlocked {
-                    AchievementDetailSheet(achievement: achievement)
+                .sheet(item: $selectedAchievement) { achievement in
+                    if !achievement.isHidden || achievement.isUnlocked {
+                        AchievementDetailSheet(achievement: achievement)
+                    }
                 }
-            }
         }
     }
 
@@ -270,7 +270,7 @@ public struct AchievementDetailSheet: View {
     }
 
     public var body: some View {
-        NavigationView {
+        HabitNavigationContainer(isSheet: true) {
             VStack(spacing: 24) {
                 // Icon Display
                 ZStack {
@@ -365,14 +365,14 @@ public struct AchievementDetailSheet: View {
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Close") {
-                        dismiss()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Close") {
+                            dismiss()
+                        }
+                        .accessibilityLabel("Close")
                     }
-                    .accessibilityLabel("Close")
                 }
-            }
         }
     }
 }

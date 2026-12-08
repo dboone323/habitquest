@@ -14,14 +14,14 @@ import Testing
 
 struct HabitQuestTests {
     @Test
-    func appInitialization() {
+    func `app initialization`() {
         // Test that the app can be initialized without crashing
         // This is a basic smoke test
         #expect(true, "App should initialize successfully")
     }
 
     @Test
-    func habitModelCreation() {
+    func `habit model creation`() {
         // Test that we can create a basic habit
         let habit = Habit(
             name: "Test Habit",
@@ -38,7 +38,7 @@ struct HabitQuestTests {
     }
 
     @Test
-    func playerProfileCreation() {
+    func `player profile creation`() {
         // Test that we can create a player profile
         let profile = PlayerProfile()
 
@@ -48,7 +48,7 @@ struct HabitQuestTests {
     }
 
     @Test
-    func memoryManagement() {
+    func `memory management`() {
         // Test basic memory management
         var habits: [Habit] = []
 
@@ -72,7 +72,7 @@ struct HabitQuestTests {
     }
 
     @Test
-    func concurrentOperations() async {
+    func `concurrent operations`() async {
         // Test that the app can handle concurrent operations
         let iterations = 25
 
