@@ -28,7 +28,7 @@ jobs:
   # 1. Code Quality & Linting
   quality-checks:
     name: 🔍 Code Quality
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
 
     steps:
