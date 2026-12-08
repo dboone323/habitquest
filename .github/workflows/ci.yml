@@ -163,8 +163,10 @@ jobs:
   # 3. Build & Test
   build-and-test:
     name: 🏗️ Build & Test
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: quality-checks
     steps:
       - name: 📥 Checkout Code
