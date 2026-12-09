@@ -27,6 +27,39 @@ final class SharedModelContainerMigrationTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testApplicationDoesNotSubstituteTemporaryStoreWhenDiskOpenFails() throws {
+        let notADirectory = tempDirectory.appendingPathComponent("regular-file")
+        try Data("original fixture".utf8).write(to: notADirectory)
+        let invalid = notADirectory.appendingPathComponent("blocked.store")
+
+        XCTAssertThrowsError(try SharedModelContainer.openForApplication(
+            legacyStoreURL: invalid, groupStoreURL: invalid, userDefaults: defaults
+        ))
+        XCTAssertEqual(try Data(contentsOf: notADirectory), Data("original fixture".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: invalid.path))
+    }
+
+    func testApplicationOnlyUsesAnEphemeralStoreWhenTestModeExplicitlyRequestsOne() throws {
+        let storeURL = tempDirectory.appendingPathComponent("isolated.store")
+        let testResult = try SharedModelContainer.openForApplication(
+            inMemoryForTesting: true, legacyStoreURL: storeURL, groupStoreURL: storeURL, userDefaults: defaults
+        )
+        XCTAssertTrue(testResult.container.configurations.allSatisfy(\.isStoredInMemoryOnly))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: storeURL.path))
+
+        let persistent = try SharedModelContainer.openForApplication(
+            legacyStoreURL: storeURL, groupStoreURL: storeURL, userDefaults: defaults
+        )
+        XCTAssertFalse(persistent.container.configurations.contains(where: \.isStoredInMemoryOnly))
+        let context = persistent.container.mainContext
+        context.insert(PlayerProfile())
+        try context.save()
+        let reopened = try SharedModelContainer.openForApplication(
+            legacyStoreURL: storeURL, groupStoreURL: storeURL, userDefaults: defaults
+        )
+        XCTAssertEqual(try reopened.container.mainContext.fetchCount(FetchDescriptor<PlayerProfile>()), 1)
+    }
+
     func testMigratesSeededLocalStoreToAppGroupStoreOnce() throws {
         let legacyURL = tempDirectory.appendingPathComponent("legacy.store")
         let groupURL = tempDirectory.appendingPathComponent("group.store")
