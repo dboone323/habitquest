@@ -3,6 +3,16 @@ SHELL := /bin/zsh
 DERIVED_DATA_PATH ?= .build/DerivedData
 OUTPUT_DIR ?= ../outputs/HabitQuest
 
+# Use the active local Xcode unless the caller (e.g. hosted CI) pins one.
+export DEVELOPER_DIR ?= $(shell /usr/bin/xcode-select -p)
+
+# Hosted Xcode 27.2 still provisions iPhone 17; local validation uses iOS 27.3.
+ifeq ($(GITHUB_ACTIONS),true)
+IOS_DESTINATION ?= platform=iOS Simulator,name=iPhone 17
+else
+IOS_DESTINATION ?= platform=iOS Simulator,name=iPhone 18 Pro - iOS 27.3,OS=27.3
+endif
+
 validate:
 	@.ci/agent_validate.sh
 
@@ -38,7 +48,7 @@ test-ios:
 		-testPlan HabitQuest \
 		-xcconfig Config/Test.xcconfig \
 		-derivedDataPath "$(DERIVED_DATA_PATH)/iOS" \
-		-destination 'platform=iOS Simulator,name=iPhone 17' \
+		-destination '$(IOS_DESTINATION)' \
 		-parallel-testing-enabled NO \
 		-only-testing:HabitQuestTests \
 		-enableCodeCoverage YES \

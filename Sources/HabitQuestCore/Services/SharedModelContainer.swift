@@ -37,6 +37,23 @@ public enum SharedModelContainer {
         }
     }
 
+    /// Application startup must never silently substitute an ephemeral store for user data.
+    public static func openForApplication(
+        inMemoryForTesting: Bool = false,
+        legacyStoreURL: URL? = nil,
+        groupStoreURL: URL? = nil,
+        userDefaults: UserDefaults = .standard,
+        migrationKey: String = storeMigrationKey
+    ) throws -> ContainerResult {
+        try createContainerWithMigrationStatus(
+            inMemoryOnly: inMemoryForTesting,
+            legacyStoreURL: legacyStoreURL,
+            groupStoreURL: groupStoreURL,
+            userDefaults: userDefaults,
+            migrationKey: migrationKey
+        )
+    }
+
     public static var schema: Schema {
         Schema([
             Habit.self,

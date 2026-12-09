@@ -1,3 +1,4 @@
+import Foundation
 import HabitQuestCore
 import SwiftData
 import SwiftUI
@@ -18,22 +19,27 @@ public struct HabitQuestApp: App {
     public init() {}
 
     private let containerResult: SharedModelContainer.ContainerResult? = {
-        #if TESTING && os(macOS)
-            // The native test app must not open the owner's shared store.
-            return try? SharedModelContainer.createContainerWithMigrationStatus(inMemoryOnly: true)
-        #else
-            do {
-                return try SharedModelContainer.createContainerWithMigrationStatus(inMemoryOnly: false)
-            } catch {
-                print("❌ Failed to create ModelContainer: \(error)")
-                do {
-                    return try SharedModelContainer.createContainerWithMigrationStatus(inMemoryOnly: true)
-                } catch {
-                    print("❌ Failed to create fallback ModelContainer: \(error)")
-                    return nil
+        do {
+            #if TESTING && os(macOS)
+                // The native test app must not open the owner's shared store.
+                if ProcessInfo.processInfo.arguments.contains("--uitest-storage-open-failure") {
+                    let fixture = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    try Data([0]).write(to: fixture, options: .withoutOverwriting)
+                    defer { try? FileManager.default.removeItem(at: fixture) }
+                    let invalidStore = fixture.appendingPathComponent("unavailable.store")
+                    return try SharedModelContainer.openForApplication(
+                        legacyStoreURL: invalidStore,
+                        groupStoreURL: invalidStore
+                    )
                 }
-            }
-        #endif
+                return try SharedModelContainer.openForApplication(inMemoryForTesting: true)
+            #else
+                return try SharedModelContainer.openForApplication()
+            #endif
+        } catch {
+            print("❌ Failed to open HabitQuest storage: \(error)")
+            return nil
+        }
     }()
 
     var sharedModelContainer: ModelContainer? {
@@ -76,15 +82,9 @@ public struct HabitQuestApp: App {
                         .font(.title)
                         .fontWeight(.bold)
 
-                    Text("Unable to initialize the app database. Your data may not be saved properly.")
+                    Text("HabitQuest couldn’t open your data. No changes were saved. Close and reopen the app.")
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
-
-                    Button("Continue (Data may not persist)") {
-                        // Continue with limited functionality
-                        // In a real app, this might show a read-only mode
-                    }
-                    .buttonStyle(.borderedProminent)
 
                     Button("Quit App") {
                         #if os(iOS)

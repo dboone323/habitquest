@@ -5,6 +5,22 @@ final class HabitQuestUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    #if os(macOS)
+        @MainActor
+        func testStartupShowsStorageWarningWhenPersistentStoreCannotOpen() {
+            let app = XCUIApplication()
+            app.launchArguments += ["-ApplePersistenceIgnoreState", "YES", "--uitest-storage-open-failure"]
+            app.launch()
+
+            XCTAssertTrue(app.staticTexts["Database Error"].waitForExistence(timeout: 10))
+            let warning = app
+                .staticTexts["HabitQuest couldn’t open your data. No changes were saved. Close and reopen the app."]
+            XCTAssertTrue(warning.exists)
+            XCTAssertTrue(app.buttons["Quit App"].exists)
+            XCTAssertFalse(app.buttons["Continue (Data may not persist)"].exists)
+        }
+    #endif
+
     @MainActor
     func testScreenshot() {
         let app = XCUIApplication()
