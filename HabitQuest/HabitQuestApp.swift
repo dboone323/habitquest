@@ -1,3 +1,4 @@
+import Foundation
 import HabitQuestCore
 import SwiftData
 import SwiftUI
@@ -21,6 +22,16 @@ public struct HabitQuestApp: App {
         do {
             #if TESTING && os(macOS)
                 // The native test app must not open the owner's shared store.
+                if ProcessInfo.processInfo.arguments.contains("--uitest-storage-open-failure") {
+                    let fixture = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    try Data([0]).write(to: fixture, options: .withoutOverwriting)
+                    defer { try? FileManager.default.removeItem(at: fixture) }
+                    let invalidStore = fixture.appendingPathComponent("unavailable.store")
+                    return try SharedModelContainer.openForApplication(
+                        legacyStoreURL: invalidStore,
+                        groupStoreURL: invalidStore
+                    )
+                }
                 return try SharedModelContainer.openForApplication(inMemoryForTesting: true)
             #else
                 return try SharedModelContainer.openForApplication()
