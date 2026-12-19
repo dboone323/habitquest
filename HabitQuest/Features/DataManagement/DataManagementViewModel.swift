@@ -36,6 +36,14 @@ public class DataManagementViewModel: ObservableObject {
         DataExportService.generateExportFilename()
     }
 
+    private static let confirmedBackupKey = "lastConfirmedBackupDate"
+    private let backupDefaults: UserDefaults
+
+    init(backupDefaults: UserDefaults = .standard) {
+        self.backupDefaults = backupDefaults
+        refreshBackupDate()
+    }
+
     private var modelContext: ModelContext?
     private let logger = HabitQuestLogger(category: .dataModel)
 
@@ -46,12 +54,13 @@ public class DataManagementViewModel: ObservableObject {
     }
 
     /// Prepares and triggers export of user data to a JSON file.
-    func exportData() {
-        guard let modelContext else { return }
+    @discardableResult
+    func exportData() -> Task<Void, Never>? {
+        guard let modelContext, !isExporting, !showingFileExporter else { return nil }
 
         isExporting = true
 
-        Task { [weak self] in
+        return Task { [weak self] in
             guard let self else { return }
             do {
                 let jsonData = try await DataExportService.exportUserData(from: modelContext)
@@ -60,9 +69,6 @@ public class DataManagementViewModel: ObservableObject {
                     self.exportDocument = HabitQuestBackupDocument(data: jsonData)
                     self.showingFileExporter = true
                     self.isExporting = false
-
-                    // Update last backup date
-                    self.updateLastBackupDate()
                 }
 
                 logger.info("Data export prepared successfully")
@@ -82,16 +88,22 @@ public class DataManagementViewModel: ObservableObject {
 
     /// Handles the result of a file export operation.
     func handleExportResult(_ result: Result<URL, Error>) {
+        exportDocument = nil
         switch result {
         case let .success(url):
             logger.info("Data exported successfully to: \(url.path)")
             showingExportSuccess = true
-            updateLastBackupDate()
+            backupDefaults.set(Date(), forKey: Self.confirmedBackupKey)
+            refreshBackupDate()
 
         case let .failure(error):
             logger.error("Export failed: \(error.localizedDescription)")
             handleError(error)
         }
+    }
+
+    func cancelExport() {
+        exportDocument = nil
     }
 
     /// Handles the result of a file import operation.
@@ -139,10 +151,11 @@ public class DataManagementViewModel: ObservableObject {
     }
 
     /// Clears all user data from storage.
-    func clearAllData() {
-        guard let modelContext else { return }
+    @discardableResult
+    func clearAllData() -> Task<Void, Never>? {
+        guard let modelContext, !isExporting, !showingFileExporter else { return nil }
 
-        Task { [weak self] in
+        return Task { [weak self] in
             guard let self else { return }
             do {
                 // Delete all data using the service
@@ -150,7 +163,8 @@ public class DataManagementViewModel: ObservableObject {
 
                 await MainActor.run {
                     self.loadDataStatistics() // Refresh stats
-                    self.lastBackupDate = "Never"
+                    self.backupDefaults.removeObject(forKey: Self.confirmedBackupKey)
+                    self.refreshBackupDate()
                 }
 
                 logger.info("All data cleared successfully")
@@ -198,27 +212,13 @@ public class DataManagementViewModel: ObservableObject {
         }
     }
 
-    /// Update the last backup date
-    private func updateLastBackupDate() {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        lastBackupDate = formatter.string(from: Date())
-
-        // Store in UserDefaults for persistence
-        UserDefaults.standard.set(Date(), forKey: "lastBackupDate")
-    }
-
-    /// Load the last backup date from UserDefaults
-    private func loadLastBackupDate() {
-        if let date = UserDefaults.standard.object(forKey: "lastBackupDate") as? Date {
-            let formatter = DateFormatter()
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .short
-            lastBackupDate = formatter.string(from: date)
-        } else {
+    /// Legacy dates were written before the picker saved; only display confirmed saves.
+    private func refreshBackupDate() {
+        guard let date = backupDefaults.object(forKey: Self.confirmedBackupKey) as? Date else {
             lastBackupDate = "Never"
+            return
         }
+        lastBackupDate = date.formatted(date: .abbreviated, time: .shortened)
     }
 
     /// Handle errors and show user-friendly messages

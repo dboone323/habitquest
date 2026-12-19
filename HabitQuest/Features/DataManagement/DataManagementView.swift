@@ -202,6 +202,7 @@ public struct DataManagementView: View {
                     Button("Clear All Data") {
                         viewModel.showingClearDataAlert = true
                     }
+                    .disabled(viewModel.isExporting)
                     .accessibilityLabel("Clear All Data Button")
                     .foregroundColor(.red)
                 }
@@ -213,11 +214,11 @@ public struct DataManagementView: View {
             .fileExporter(
                 isPresented: $viewModel.showingFileExporter,
                 document: viewModel.exportDocument,
-                contentType: .json,
-                defaultFilename: viewModel.exportFilename
-            ) { result in
-                viewModel.handleExportResult(result)
-            }
+                contentTypes: [.json],
+                defaultFilename: viewModel.exportFilename,
+                onCompletion: { viewModel.handleExportResult($0) },
+                onCancellation: { viewModel.cancelExport() }
+            )
             .fileImporter(
                 isPresented: $viewModel.showingFileImporter,
                 allowedContentTypes: [.json],

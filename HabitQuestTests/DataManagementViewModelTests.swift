@@ -8,9 +8,13 @@ final class DataManagementViewModelTests: XCTestCase {
     var modelContainer: ModelContainer!
     var modelContext: ModelContext!
     var viewModel: DataManagementViewModel!
+    private var suiteName: String!
+    private var backupDefaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
+        suiteName = "HabitQuest.BackupTests.\(UUID().uuidString)"
+        backupDefaults = UserDefaults(suiteName: suiteName)
         do {
             modelContainer = try ModelContainer(
                 for: Habit.self, HabitLog.self, HabitQuestCore.Achievement.self, PlayerProfile.self,
@@ -24,6 +28,9 @@ final class DataManagementViewModelTests: XCTestCase {
     }
 
     override func tearDown() {
+        backupDefaults.removePersistentDomain(forName: suiteName)
+        backupDefaults = nil
+        suiteName = nil
         viewModel = nil
         modelContext = nil
         modelContainer = nil
@@ -35,7 +42,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testDataManagementViewModelInitialization() {
         // Test basic initialization
-        self.viewModel = DataManagementViewModel()
+        self.viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         guard let viewModel else {
             XCTFail("Failed to create DataManagementViewModel")
             return
@@ -66,7 +73,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testSetModelContextLoadsStatistics() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given some data in the model context
         let habit = Habit(name: "Test Habit", habitDescription: "Test", frequency: .daily, xpValue: 10)
         let log = HabitLog(habit: habit, completionDate: Date())
@@ -102,7 +109,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testSetModelContextWithEmptyData() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // When setting model context with no data
         viewModel.setModelContext(modelContext)
 
@@ -118,7 +125,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testExportFilenameGeneration() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Test that filename is generated correctly
         let filename = viewModel.exportFilename
 
@@ -130,7 +137,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testExportDataSuccess() async throws {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given data in the model context
         let habit = Habit(name: "Test Habit", habitDescription: "Test", frequency: .daily, xpValue: 10)
         let profile = PlayerProfile()
@@ -154,7 +161,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testExportDataWithoutModelContext() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // When exporting without model context
         viewModel.exportData()
 
@@ -167,7 +174,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testHandleExportResultSuccess() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given
         let mockURL = URL(fileURLWithPath: "/test/path/backup.json")
 
@@ -182,7 +189,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testHandleExportResultFailure() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given
         let mockError = NSError(domain: "Test", code: 1, userInfo: nil)
 
@@ -194,12 +201,56 @@ final class DataManagementViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.errorMessage.isEmpty)
     }
 
+    @MainActor
+    func testPreparedCancelledAndFailedExportsDoNotAdvanceBackupDate() async throws {
+        modelContext.insert(PlayerProfile())
+        try modelContext.save()
+        let model = DataManagementViewModel(backupDefaults: backupDefaults)
+        model.setModelContext(modelContext)
+        try await XCTUnwrap(model.exportData()).value
+        XCTAssertNotNil(model.exportDocument)
+        XCTAssertEqual(model.lastBackupDate, "Never")
+        model.cancelExport()
+        XCTAssertNil(model.exportDocument)
+        XCTAssertFalse(model.showingError)
+        XCTAssertEqual(DataManagementViewModel(backupDefaults: backupDefaults).lastBackupDate, "Never")
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let data = try await DataExportService.exportUserData(from: modelContext)
+        let backup = directory.appendingPathComponent("saved.json")
+        try data.write(to: backup, options: .atomic)
+        model.handleExportResult(.success(backup))
+        let savedDate = try XCTUnwrap(backupDefaults.object(forKey: "lastConfirmedBackupDate") as? Date)
+        XCTAssertEqual(DataManagementViewModel(backupDefaults: backupDefaults).lastBackupDate, model.lastBackupDate)
+
+        model.handleExportResult(.failure(CocoaError(.fileWriteNoPermission)))
+        XCTAssertEqual(backupDefaults.object(forKey: "lastConfirmedBackupDate") as? Date, savedDate)
+        XCTAssertTrue(model.showingError)
+    }
+
+    @MainActor
+    func testSuccessfulClearResetsPersistedBackupDateWithoutRevivingLegacyValue() async throws {
+        backupDefaults.set(Date(), forKey: "lastBackupDate")
+        XCTAssertEqual(DataManagementViewModel(backupDefaults: backupDefaults).lastBackupDate, "Never")
+        backupDefaults.set(Date(), forKey: "lastConfirmedBackupDate")
+        let model = DataManagementViewModel(backupDefaults: backupDefaults)
+        model.setModelContext(modelContext)
+        XCTAssertNotEqual(model.lastBackupDate, "Never")
+
+        try await XCTUnwrap(model.clearAllData()).value
+        XCTAssertEqual(model.lastBackupDate, "Never")
+        XCTAssertNil(backupDefaults.object(forKey: "lastConfirmedBackupDate"))
+        XCTAssertEqual(DataManagementViewModel(backupDefaults: backupDefaults).lastBackupDate, "Never")
+    }
+
     // MARK: - Import Tests
 
     @MainActor
     func testImportDataShowsFileImporter() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // When calling import data
         viewModel.importData()
 
@@ -210,7 +261,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testHandleImportResultSuccess() async throws {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given a temporary file with valid export data
         let habit = Habit(name: "Import Test", habitDescription: "Test", frequency: .daily, xpValue: 10)
         let profile = PlayerProfile()
@@ -248,7 +299,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testHandleImportResultFailure() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given
         let mockError = NSError(domain: "Test", code: 1, userInfo: nil)
 
@@ -265,7 +316,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testClearAllDataSuccess() async throws {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given data in the model context
         let habit = Habit(name: "Test Habit", habitDescription: "Test", frequency: .daily, xpValue: 10)
         let log = HabitLog(habit: habit, completionDate: Date())
@@ -310,7 +361,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testClearAllDataWithoutModelContext() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // When clearing data without model context
         viewModel.clearAllData()
 
@@ -323,7 +374,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testPublishedProperties() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Test that all published properties can be set
         viewModel.isExporting = true
         viewModel.isImporting = true
@@ -362,7 +413,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testLoadDataStatisticsWithMultipleAchievements() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given multiple achievements, some unlocked
         let achievement1 = HabitQuestCore.Achievement(
             name: "HabitQuestCore.Achievement 1",
@@ -411,7 +462,7 @@ final class DataManagementViewModelTests: XCTestCase {
     @MainActor
     func testLoadDataStatisticsWithMultipleHabitsAndLogs() {
         // Initialize viewModel
-        viewModel = DataManagementViewModel()
+        viewModel = DataManagementViewModel(backupDefaults: backupDefaults)
         // Given multiple habits and logs
         let habit1 = Habit(name: "Habit 1", habitDescription: "Test", frequency: .daily, xpValue: 10)
         let habit2 = Habit(name: "Habit 2", habitDescription: "Test", frequency: .daily, xpValue: 10)
